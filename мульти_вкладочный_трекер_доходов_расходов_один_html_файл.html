@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Мульти-вкладочный трекер — локальная версия</title>
+  <style>
+    :root{
+      --bg:#0f1724; --panel:#0b1220; --muted:#98a0b3; --text:#e6eef8; --accent:#7c5cff; --good:#16a34a; --bad:#ef4444; --card:#0f1724;
+    }
+    .light{ --bg:#f6f8fb; --panel:#ffffff; --muted:#5a6270; --text:#0b0c0f; --accent:#5b43e6; --good:#16a34a; --bad:#dc2626; --card:#ffffff; }
+    *{box-sizing:border-box}
+    body{margin:0;font-family:Inter,Segoe UI,Roboto,Arial;background:var(--bg);color:var(--text);min-height:100vh}
+    header{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;background:var(--panel);border-bottom:1px solid rgba(255,255,255,0.03)}
+    h1{margin:0;font-size:18px}
+    .controls{display:flex;gap:8px;align-items:center}
+    .btn{background:transparent;border:1px solid rgba(255,255,255,0.06);color:var(--text);padding:8px 10px;border-radius:10px;cursor:pointer;font-weight:600}
+    .btn.primary{background:var(--accent);border-color:var(--accent)}
+    .layout{display:grid;grid-template-columns:320px 1fr;gap:14px;padding:16px}
+    aside{background:var(--card);border-radius:12px;padding:12px;border:1px solid rgba(255,255,255,0.03)}
+    main{background:var(--card);border-radius:12px;padding:12px;border:1px solid rgba(255,255,255,0.03)}
+    .search{width:100%;padding:10px;border-radius:10px;border:1px solid rgba(255,255,255,0.03);background:transparent;color:var(--text)}
+    .tab-list{margin-top:10px;display:flex;flex-direction:column;gap:8px}
+    .tab{display:flex;justify-content:space-between;padding:10px;border-radius:10px;cursor:pointer;border:1px solid rgba(255,255,255,0.02)}
+    .tab.active{border-color:var(--accent);box-shadow:0 6px 18px rgba(124,92,255,0.08)}
+    .muted{color:var(--muted);font-size:13px}
+    .kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:12px}
+    .card{padding:12px;border-radius:10px;background:linear-gradient(180deg,rgba(255,255,255,0.01),transparent);border:1px solid rgba(255,255,255,0.02)}
+    table{width:100%;border-collapse:collapse}
+    th,td{padding:8px;border-bottom:1px solid rgba(255,255,255,0.02);text-align:left}
+    .amt-pos{color:var(--good);font-weight:700}
+    .amt-neg{color:var(--bad);font-weight:700}
+    label{font-size:13px;color:var(--muted);display:block;margin-bottom:6px}
+    input,select{padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,0.03);background:transparent;color:var(--text);width:100%}
+    .form-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+    .full{grid-column:1/-1}
+    footer{padding:12px;text-align:center;color:var(--muted);font-size:13px}
+    @media(max-width:980px){.layout{grid-template-columns:1fr;}.form-grid{grid-template-columns:repeat(2,1fr)}}
+  </style>
+</head>
+<body>
+  <header>
+    <div style="display:flex;gap:12px;align-items:center">
+      <h1>Трекер — Личные / Семья / Бизнес</h1>
+      <div class="muted">(локальная версия)</div>
+    </div>
+    <div class="controls">
+      <button class="btn" id="themeToggle">Тема</button>
+      <button class="btn" id="exportExcel">Экспорт .xlsx</button>
+      <button class="btn" id="exportCSV">Экспорт CSV (Google)</button>
+      <button class="btn" id="exportJSON">Экспорт JSON</button>
+      <label class="btn" style="cursor:pointer"><input id="importJSON" type="file" accept="application/json" style="display:none">Импорт JSON</label>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside>
+      <div>
+        <input id="searchTabs" class="search" placeholder="Поиск вкладок или заметок…" />
+      </div>
+
+      <div style="margin-top:10px;display:flex;justify-content:space-between;align-items:center">
+        <div class="muted">Вкладки</div>
+        <div style="display:flex;gap:8px">
+          <button class="btn primary" id="addTab">+ Добавить</button>
+          <button class="btn" id="resetDemo">Демо</button>
+        </div>
+      </div>
+
+      <div class="tab-list" id="tabs"></div>
+
+      <div style="margin-top:12px" class="card">
+        <div class="muted">Подсказки</div>
+        <div class="muted" style="margin-top:6px;font-size:13px">— Выбирайте валюту при добавлении (KZT, USD, EUR, RUB).<br>— Можно добавлять операции с прошлыми датами.<br>— Экспорт в Excel создаёт листы по вкладкам.</div>
+      </div>
+    </aside>
+
+    <main>
+      <section id="overviewSection">
+        <div class="kpis" id="overviewKPIs"></div>
+      </section>
+
+      <section id="tabSection" style="margin-top:10px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+          <div>
+            <h2 id="tabTitle">Вкладка</h2>
+            <div class="muted" id="tabSubtitle">Бюджет, валюта и сводка</div>
+          </div>
+          <div style="display:flex;gap:8px">
+            <button class="btn" id="renameTab">Переименовать</button>
+            <button class="btn" id="deleteTab">Удалить</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+            <div style="min-width:160px">
+              <label>Бюджет (значение)</label>
+              <input id="budgetValue" type="number" step="0.01" />
+            </div>
+            <div style="min-width:140px">
+              <label>Валюта бюджета</label>
+              <select id="budgetCurrency"><option value="KZT">KZT (₸)</option><option value="USD">USD ($)</option><option value="EUR">EUR (€)</option><option value="RUB">RUB (₽)</option></select>
+            </div>
+            <div style="margin-left:auto">
+              <label>&nbsp;</label>
+              <button class="btn primary" id="saveBudget">Сохранить бюджет</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top:12px">
+          <strong>Добавить запись</strong>
+          <div style="height:8px"></div>
+          <div class="form-grid">
+            <div>
+              <label>Дата</label>
+              <input id="txDate" type="date" />
+            </div>
+            <div>
+              <label>Тип</label>
+              <select id="txType"><option value="expense">Расход</option><option value="income">Доход</option></select>
+            </div>
+            <div>
+              <label>Сумма</label>
+              <input id="txAmount" type="number" step="0.01" />
+            </div>
+            <div>
+              <label>Валюта</label>
+              <select id="txCurrency"><option value="KZT">KZT (₸)</option><option value="USD">USD ($)</option><option value="EUR">EUR (€)</option><option value="RUB">RUB (₽)</option></select>
+            </div>
+            <div class="full">
+              <label>Категория</label>
+              <input id="txCategory" placeholder="например: продукты, реклама, зарплата" />
+            </div>
+            <div class="full">
+              <label>Описание</label>
+              <input id="txDesc" placeholder="краткая заметка" />
+            </div>
+            <div>
+              <label>Контрагент / Имя</label>
+              <input id="txCounterparty" placeholder="например: Лариса" />
+            </div>
+            <div>
+              <label>Месяц (опционально)</label>
+              <input id="txMonth" placeholder="Август 2025" />
+            </div>
+            <div>
+              <label>Неделя (опционально)</label>
+              <input id="txWeek" type="number" min="1" max="53" />
+            </div>
+            <div class="full">
+              <label>Теги (через запятую)</label>
+              <input id="txTags" placeholder="например: реклама, инстаграм" />
+            </div>
+          </div>
+          <div style="display:flex;justify-content:flex-end;margin-top:10px">
+            <button class="btn primary" id="addTx">+ Добавить запись</button>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top:12px">
+          <strong>Записи вкладки</strong>
+          <div style="height:8px"></div>
+          <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px">
+            <input id="fFrom" type="date" />
+            <input id="fTo" type="date" />
+            <select id="fCurrency"><option value="">Все валюты</option><option value="KZT">KZT</option><option value="USD">USD</option><option value="EUR">EUR</option><option value="RUB">RUB</option></select>
+            <select id="fType"><option value="">Все</option><option value="income">Доход</option><option value="expense">Расход</option></select>
+            <input id="fQuery" placeholder="Поиск (описание, контрагент, категория)" style="flex:1" />
+            <button class="btn" id="fReset">Сброс</button>
+          </div>
+          <div style="overflow:auto;max-height:42vh">
+            <table id="txTable">
+              <thead>
+                <tr><th>Дата</th><th>Тип</th><th>Сумма</th><th>Вал</th><th>Категория</th><th>Описание</th><th>Контрагент</th><th>Месяц</th><th>Неделя</th><th>Теги</th><th></th></tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <footer>Файл — локальная версия. Позже можно подключить Google Sheets для синхронизации.</footer>
+
+  <!-- SheetJS for Excel export -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+  <script>
+  (function(){
+    if(window.__multiLedgerAppInitialized){ console.warn('App already initialized'); return; }
+    window.__multiLedgerAppInitialized = true;
+
+    const STORAGE_KEY = 'multiLedger_v2';
+    const defaultTabs = [
+      { id: id(), name: 'Личные', type:'personal', budget:0, budgetCurrency:'KZT', entries:[] },
+      { id: id(), name: 'Семейные', type:'family', budget:0, budgetCurrency:'KZT', entries:[] },
+      { id: id(), name: 'Бизнес', type:'business', budget:0, budgetCurrency:'KZT', entries:[] }
+    ];
+
+    let data = load();
+
+    // ===== helpers =====
+    function id(){ return 'id-'+Math.random().toString(36).slice(2,9); }
+    function qs(sel,root=document){ return root.querySelector(sel); }
+    function qsa(sel,root=document){ return Array.from(root.querySelectorAll(sel)); }
+    function fmt(n){ return Number(n||0).toLocaleString('ru-RU', {minimumFractionDigits:2, maximumFractionDigits:2}); }
+
+    // ===== load/save =====
+    function load(){
+      try{ const raw = localStorage.getItem(STORAGE_KEY); if(raw){ const obj=JSON.parse(raw); if(obj && Array.isArray(obj.tabs)) return obj; } }
+      catch(e){ console.error('load err',e);} 
+      return { tabs: defaultTabs, activeTabId: defaultTabs[0].id };
+    }
+    function save(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); }
+
+    // ===== render tabs list =====
+    function renderTabs(){
+      const wrap = qs('#tabs'); wrap.innerHTML='';
+      const search = (qs('#searchTabs').value||'').toLowerCase();
+      data.tabs.filter(t=>t.name.toLowerCase().includes(search)).forEach(tab=>{
+        const el = document.createElement('div'); el.className='tab' + (tab.id===data.activeTabId ? ' active':'');
+        el.innerHTML = `<div><div style="font-weight:700">${escape(tab.name)}</div><div class='muted' style='margin-top:4px;font-size:13px'>${tab.type}</div></div><div style='text-align:right'><div style='font-weight:700'>${summByCurrency(tab)}</div><div class='muted' style='margin-top:4px'>Бюджет: ${tab.budget?fmt(tab.budget)+' '+tab.budgetCurrency:'—'}</div></div>`;
+        el.onclick = ()=>{ data.activeTabId = tab.id; save(); render(); };
+        wrap.appendChild(el);
+      });
+    }
+
+    function escape(s){ return (s||'').toString().replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+    function summByCurrency(tab){
+      const sums = {};
+      tab.entries.forEach(e=>{ sums[e.currency]= (sums[e.currency]||0) + (e.type==='income'?Number(e.amount||0): -Number(e.amount||0)); });
+      return Object.keys(sums).map(c=>`${c} ${fmt(sums[c])}`).join(' | ') || '0';
+    }
+
+    // ===== render overview KPIs =====
+    function renderOverviewKPIs(){
+      const box = qs('#overviewKPIs'); box.innerHTML='';
+      data.tabs.forEach(tab=>{
+        const div = document.createElement('div'); div.className='card';
+        const totals = {};
+        tab.entries.forEach(e=>{ totals[e.currency]=(totals[e.currency]||0)+(e.type==='income'?Number(e.amount||0):-Number(e.amount||0)); });
+        const totalsHtml = Object.keys(totals).map(c=>`<div style='margin-top:6px'>${c}: <strong>${fmt(totals[c])}</strong></div>`).join('');
+        div.innerHTML = `<div style='display:flex;justify-content:space-between;align-items:center'><div><strong>${escape(tab.name)}</strong><div class='muted' style='margin-top:6px'>${tab.type}</div></div><div style='text-align:right'>${totalsHtml}<div class='muted' style='margin-top:6px'>Бюджет: ${tab.budget?fmt(tab.budget)+' '+tab.budgetCurrency:'—'}</div></div></div>`;
+        box.appendChild(div);
+      });
+    }
+
+    // ===== active tab view =====
+    function activeTab(){ return data.tabs.find(t=>t.id===data.activeTabId) || data.tabs[0]; }
+
+    function renderActiveTab(){
+      const tab = activeTab(); qs('#tabTitle').textContent = tab.name; qs('#tabSubtitle').textContent = `${tab.type} • ${tab.entries.length} записей`;
+      qs('#budgetValue').value = tab.budget||''; qs('#budgetCurrency').value = tab.budgetCurrency||'KZT';
+
+      // filters
+      const from = qs('#fFrom').value; const to = qs('#fTo').value; const cur = qs('#fCurrency').value; const type = qs('#fType').value; const q = (qs('#fQuery').value||'').toLowerCase();
+
+      const rows = tab.entries.filter(e=>{
+        if(from && e.date && e.date < from) return false;
+        if(to && e.date && e.date > to) return false;
+        if(cur && e.currency !== cur) return false;
+        if(type && e.type !== type) return false;
+        if(q){ const hay = [e.description,e.category,e.counterparty,e.tags?e.tags.join(' '):''].join(' ').toLowerCase(); if(!hay.includes(q)) return false; }
+        return true;
+      });
+
+      const tbody = qs('#txTable tbody'); tbody.innerHTML='';
+      rows.forEach((e,i)=>{
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td>${e.date||''}</td><td>${e.type==='income'?'Доход':'Расход'}</td><td class='${e.type==='income'?'amt-pos':'amt-neg'}'>${fmt(e.amount)}</td><td>${e.currency}</td><td>${escape(e.category)}</td><td>${escape(e.description)}</td><td>${escape(e.counterparty)}</td><td>${escape(e.month)}</td><td>${escape(e.week)}</td><td>${(e.tags||[]).map(t=>`<span style='padding:2px 6px;border-radius:6px;border:1px solid rgba(255,255,255,0.02);margin-right:4px'>${escape(t)}</span>`).join('')}</td><td><button class='btn' data-del='${e.id}'>Удалить</button></td>`;
+        tbody.appendChild(tr);
+      });
+
+      qsa('[data-del]').forEach(btn=> btn.onclick = ()=>{ const id=btn.getAttribute('data-del'); tab.entries = tab.entries.filter(x=>x.id!==id); save(); render(); });
+    }
+
+    // ===== add/modify actions =====
+    function addTab(name, type='other'){
+      data.tabs.push({ id:id(), name: name||'Новая вкладка', type, budget:0, budgetCurrency:'KZT', entries:[] }); save(); render();
+    }
+
+    function renameActiveTab(){ const tab=activeTab(); const nm=prompt('Новое название',tab.name); if(nm){ tab.name=nm; save(); render(); } }
+    function deleteActiveTab(){ if(!confirm('Удалить вкладку и все записи?')) return; const aid=data.activeTabId; data.tabs=data.tabs.filter(t=>t.id!==aid); if(!data.tabs.length) addTab('Личные','personal'); data.activeTabId=data.tabs[0].id; save(); render(); }
+
+    function addEntry(){
+      const tab = activeTab();
+      const date = qs('#txDate').value || new Date().toISOString().slice(0,10);
+      const type = qs('#txType').value;
+      const amount = Number(qs('#txAmount').value||0);
+      const currency = qs('#txCurrency').value;
+      const category = qs('#txCategory').value.trim();
+      const description = qs('#txDesc').value.trim();
+      const counterparty = qs('#txCounterparty').value.trim();
+      const month = qs('#txMonth').value.trim();
+      const week = qs('#txWeek').value.trim();
+      const tags = (qs('#txTags').value||'').split(',').map(s=>s.trim()).filter(Boolean);
+
+      if(!amount || !category){ alert('Заполните сумму и категорию'); return; }
+
+      tab.entries.unshift({ id: id(), date, type, amount, currency, category, description, counterparty, month, week, tags });
+      save();
+      // clear inputs
+      qs('#txAmount').value=''; qs('#txDesc').value=''; qs('#txCounterparty').value=''; qs('#txTags').value=''; qs('#txCategory').value='';
+      render();
+    }
+
+    // ===== export / import =====
+    function exportJSON(){ const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='tracker-data.json'; a.click(); }
+    function importJSON(file){ const fr=new FileReader(); fr.onload=()=>{ try{ const obj=JSON.parse(fr.result); if(!obj||!Array.isArray(obj.tabs)) throw new Error('Неверный формат'); data=obj; save(); render(); alert('Импорт выполнен'); }catch(e){alert('Ошибка: '+e.message);} }; fr.readAsText(file); }
+
+    function exportExcel(){
+      const wb = XLSX.utils.book_new();
+      // overview sheet
+      const ov = [['Вкладка','Дата','Тип','Сумма','Валюта','Категория','Описание','Контрагент','Месяц','Неделя','Теги']];
+      data.tabs.forEach(tab=> tab.entries.forEach(e=> ov.push([tab.name,e.date,e.type,e.amount,e.currency,e.category,e.description,e.counterparty,e.month,e.week,(e.tags||[]).join(', ')])));
+      XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(ov),'Общая');
+      data.tabs.forEach(tab=>{ const rows=[['Дата','Тип','Сумма','Валюта','Категория','Описание','Контрагент','Месяц','Неделя','Теги']]; tab.entries.forEach(e=> rows.push([e.date,e.type,e.amount,e.currency,e.category,e.description,e.counterparty,e.month,e.week,(e.tags||[]).join(', ')])); XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(rows),safeSheet(tab.name)); });
+      XLSX.writeFile(wb,'tracker.xlsx');
+    }
+
+    function exportCSVForGoogle(){
+      const tab = activeTab();
+      const rows = [['Дата','Тип','Сумма','Валюта','Категория','Описание','Контрагент','Месяц','Неделя','Теги']];
+      tab.entries.forEach(e=> rows.push([e.date,e.type,e.amount,e.currency,e.category,e.description,e.counterparty,e.month,e.week,(e.tags||[]).join(', ')]));
+      const csv = rows.map(r=> r.map(cell=> '"'+String(cell||'').replace(/"/g,'""')+'"').join(',')).join('\n');
+      const blob = new Blob([csv],{type:'text/csv;charset=utf-8;'});
+      const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=(tab.name||'sheet')+'.csv'; a.click();
+      alert('CSV скачан. Чтобы импортировать в Google Sheets: Файл → Импорт → Загрузить (Upload) → выбрать этот CSV');
+    }
+
+    function safeSheet(name){ return name.replace(/[\\/*?:\[\]]/g,' ').slice(0,31) || 'Лист'; }
+
+    // ===== small utilities =====
+    function resetDemo(){
+      if(!confirm('Загрузить демо-данные? Это перезапишет текущие данные.')) return;
+      data = { tabs: [
+        { id:id(), name:'Личные', type:'personal', budget:50000, budgetCurrency:'KZT', entries:[ {id:id(),date:'2025-07-10',type:'expense',amount:1200,currency:'KZT',category:'Продукты',description:'Покупка в магазине',counterparty:'',month:'Июль 2025',week:'28',tags:['еда']}, {id:id(),date:'2025-08-01',type:'income',amount:80000,currency:'RUB',category:'Зарплата',description:'Оплата',counterparty:'Компания',month:'Август 2025',week:'31',tags:[] } ] },
+        { id:id(), name:'Семейные', type:'family', budget:200000, budgetCurrency:'KZT', entries:[] },
+        { id:id(), name:'Бизнес', type:'business', budget:100000, budgetCurrency:'KZT', entries:[] }
+      ], activeTabId: null };
+      data.activeTabId = data.tabs[0].id; save(); render();
+    }
+
+    // ===== bind events =====
+    function bind(){
+      qs('#addTab').onclick = ()=>{ const n=prompt('Название вкладки','Новая вкладка'); if(n) addTab(n); };
+      qs('#renameTab').onclick = renameActiveTab; qs('#deleteTab').onclick = deleteActiveTab;
+      qs('#addTx').onclick = addEntry; qs('#saveBudget').onclick = ()=>{ const tab=activeTab(); tab.budget=Number(qs('#budgetValue').value||0); tab.budgetCurrency=qs('#budgetCurrency').value; save(); render(); };
+      qs('#exportJSON').onclick = exportJSON; qs('#importJSON').addEventListener('change', (e)=>{ if(e.target.files[0]) importJSON(e.target.files[0]); e.target.value=''; });
+      qs('#exportExcel').onclick = exportExcel; qs('#exportCSV').onclick = exportCSVForGoogle; qs('#resetDemo').onclick = resetDemo;
+      qs('#searchTabs').addEventListener('input', renderTabs);
+      ['#fFrom','#fTo','#fCurrency','#fType','#fQuery'].forEach(s=> qs(s).addEventListener('input', renderActiveTab));
+      qs('#fReset').onclick = ()=>{ qs('#fFrom').value=''; qs('#fTo').value=''; qs('#fCurrency').value=''; qs('#fType').value=''; qs('#fQuery').value=''; renderActiveTab(); };
+      qs('#themeToggle').onclick = ()=>{ document.body.classList.toggle('light'); localStorage.setItem('theme', document.body.classList.contains('light')? 'light' : 'dark'); };
+      // load theme
+      if(localStorage.getItem('theme')==='light') document.body.classList.add('light');
+    }
+
+    function render(){ renderTabs(); renderOverviewKPIs(); renderActiveTab(); }
+
+    // init
+    bind(); if(!data.activeTabId) data.activeTabId = data.tabs[0].id; render();
+
+  })();
+  </script>
+</body>
+</html>
